@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+# SPDX-FileCopyrightText: Copyright contributors to the vLLM-Omni project
 
 import json
 import threading
@@ -300,7 +300,8 @@ def test_omni_coordinator_heartbeat_timeout_handling(coord_env: _CoordEnv):
     """Verify that when a stage replica stops sending heartbeats,
     OmniCoordinator marks it as unhealthy and excludes it from the active list.
     """
-    coordinator = coord_env.coordinator(heartbeat_timeout=5.0)
+    heartbeat_timeout = 10.0
+    coordinator = coord_env.coordinator(heartbeat_timeout=heartbeat_timeout)
     sub = coord_env.sub(coordinator)
     _wait_until_subscribed(sub, coordinator)
 
@@ -326,11 +327,7 @@ def test_omni_coordinator_heartbeat_timeout_handling(coord_env: _CoordEnv):
     assert msg is not None, "Expected initial 3 replicas"
     assert len(msg["replicas"]) == 3
 
-    # Wait for heartbeat timeout (timeout=5s, check interval ~2.5s).
-    time.sleep(8.0)
-
-    # Receive the update (C should be ERROR and excluded from active list).
-    msg_after_timeout = _wait_for_replica_list(sub, expected_count=2, timeout=5.0)
+    msg_after_timeout = _wait_for_replica_list(sub, expected_count=2, timeout=2 * heartbeat_timeout)
     assert msg_after_timeout is not None, "Expected ReplicaList with 2 replicas after timeout"
     replicas = msg_after_timeout.get("replicas", [])
     input_addrs = {rep["input_addr"] for rep in replicas}
